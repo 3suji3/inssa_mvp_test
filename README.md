@@ -1,0 +1,151 @@
+# SSAFY Manual Login Session Check
+
+This PoC verifies and extracts limited SSAFY page data from a Playwright browser session that the user logs into manually.
+
+It does not store SSAFY ID/PASSWORD, read credentials from `.env`, save cookies, or save Playwright session state.
+
+## Run
+
+```powershell
+python -m pip install playwright
+python -m playwright install chromium
+python ssafy_manual_login_check.py
+```
+
+When Chromium opens, log in to SSAFY directly in the browser. After login finishes, press Enter in the terminal. The script then checks and extracts these pages:
+
+- `notice`: `/edu/board/notice/list.do`
+- `academic_rule`: `/edu/board/rule/list.do`
+- `quest_evaluation`: `/edu/lectureroom/questevaluation/questEvaluationList.do`
+- `grade_status`: `/edu/mycampus/gradestatus/gradeStatusList.do`
+
+## Outputs
+
+The script writes:
+
+- `outputs/requested_data.json`
+- `outputs/summary.json`
+- `outputs/debug_log.json`
+- per-page HTML files
+- per-page screenshots
+
+`outputs/`, `*.png`, `*.html`, and `.env` are ignored by git because saved HTML/JSON can contain personal information.
+
+## Extraction Behavior
+
+## HTML Analysis Notes
+
+The extraction logic is based on the latest saved HTML files in `outputs/`.
+
+- Notice list: rows are in `table.default-tbl tbody tr`; titles use `td.link a[onclick*=fnDetail]`; detail navigation is JavaScript `fnDetail('<brdItmSeq>')`, so the script clicks the matching anchor in Playwright.
+- Academic rules: rows are in `table.accordian-list.no-script-rule.each-script`; section titles use `a.faq-title`; each answer is the following `tr.reply .faq-desc`, which often contains image-only rule content.
+- Quest/evaluation: data is present in the HTML, not an iframe; each item is an `li` containing `.mql-infor`, with title in `.mql-tt .tit`, category in `.quest-cate-q` or `.quest-cate-t`, and score/result in `.result-pass`, `.result-fail`, and `.txt-score`.
+- Grade status: data is present in the HTML, not an iframe; evaluation sections use `.section-header-wrap` followed by `.evaluation-list-table table tbody tr`.
+
+For normal pages, the script extracts visible tables, links, images, repeated list/card/row blocks, and major text blocks. Fallback whole-page text is used only when no table, detail page, or structured block can be extracted.
+
+For notice-like list pages, the script finds same-domain detail candidates from `href`, `onclick`, and `data-*` attributes, then follows or clicks at most 5 detail pages. It extracts each detail page's title, content, images, attached links, and detail URL. External-domain links are not followed.
+
+For the academic rules page, the script searches for accordion/toggle candidates using `a`, `button`, `role=button`, `aria-expanded`, `onclick`, and class-name fallback selectors such as `toggle`, `accordion`, `fold`, `view`, and `detail`. It prioritizes the known academic-rule section labels, clicks at most 20 candidates with a short delay, compares body text length before/after clicking, and stores the clicked element's surrounding DOM as `title`, `content`, `tables`, `images`, and `links`.
+
+For Quest/evaluation and grade-status pages, the script uses tables first, then repeated blocks such as `ul/li`, `dl/dt/dd`, `div[class*=list]`, `div[class*=table]`, `div[class*=row]`, `div[class*=card]`, and grouped inline text.
+
+`outputs/debug_log.json` records the guessed page type, counts for links/tables/images/buttons/click targets, selector candidates, clicked elements, extracted entry titles, detail URLs, fallback usage, and selector or function-level errors. Extraction errors do not stop the full run.
+
+## Options
+
+```powershell
+python ssafy_manual_login_check.py --base-url https://edu.ssafy.com --keep-open
+```
+
+- `--base-url`: override the SSAFY base URL.
+- `--login-url`: override the login page URL.
+- `--outputs-dir`: change the output directory.
+- `--keep-open`: keep the browser open after extraction.
+
+## Success And Failure Criteria
+
+Success means the page did not redirect to login, did not show access-denied/session-expired text, and had non-empty body text.
+
+Failure means login redirect, access denied, empty page, lost session, or extraction exception. Extraction failures do not stop the full run; they are recorded in `outputs/summary.json` and `outputs/debug_log.json`.
+
+## MVP Web App
+
+The repo now includes a Vue + Django MVP for inSSa.
+
+### Backend
+
+```powershell
+python -m pip install django djangorestframework django-cors-headers openai
+python manage.py migrate
+python manage.py import_ssafy_data --clear
+python manage.py runserver 127.0.0.1:8010
+```
+
+`import_ssafy_data` imports `outputs/normalized_data.json` into:
+
+- schedules from `calendar_candidates`
+- notices from `notices`
+- rules from `rules`
+- evaluations from `evaluations`
+- AI documents from `ai_documents`
+
+The crawler is not attached to the web app. It remains a separate manual-login PoC and data import source only.
+
+### Frontend
+
+```powershell
+npm.cmd install
+npm.cmd run dev -- --port 5176 --host 127.0.0.1
+```
+
+Open `http://127.0.0.1:5176`.
+
+The frontend defaults to `http://127.0.0.1:8010/api`. Override with `VITE_API_BASE_URL` if needed.
+
+### CORS For Local Development
+
+`django-cors-headers` is enabled in `backend/settings.py`. Local Vue dev origins on ports `5173` through `5176` are listed, and `CORS_ALLOW_ALL_ORIGINS = True` is enabled for MVP development.
+
+After changing CORS settings, restart Django:
+
+```powershell
+python manage.py runserver 127.0.0.1:8010
+```
+
+### Main API
+
+- `GET /api/schedules/`
+- `GET /api/schedules/today/`
+- `GET /api/schedules/<id>/`
+- `POST /api/schedules/`
+- `PUT /api/schedules/<id>/`
+- `DELETE /api/schedules/<id>/`
+- `GET /api/notices/`
+- `GET /api/notices/<id>/`
+- `POST /api/notices/`
+- `POST /api/ocr/extract/`
+- `POST /api/schedules/from-ocr/`
+- `POST /api/ai/chat/`
+- `POST /api/sync/latest/start/`
+- `POST /api/sync/latest/confirm/`
+- `GET /api/sync/status/`
+
+OpenAI is optional. If `OPENAI_API_KEY` is not set, the chat endpoint returns a local answer based on stored schedules/notices/documents.
+
+### Web SSAFY Sync
+
+The Home screen has a "최신 SSAFY 데이터 가져오기" card.
+
+1. Click `SSAFY 로그인 창 열기`.
+2. Django launches a local Playwright Chromium browser with `headless=False`.
+3. Log in to SSAFY directly in that browser.
+4. Click `로그인 완료 후 수집 시작` in the web app.
+5. The backend validates the current Playwright session, extracts SSAFY pages, writes `outputs/requested_data.json`, writes `outputs/normalized_data.json`, imports the data into SQLite, then closes the browser session.
+
+Security constraints:
+
+- The web app never asks for SSAFY ID/PASSWORD.
+- Cookies/session/storage state are not saved to files.
+- Automatic login, CAPTCHA bypass, and auth bypass are not implemented.
+- This server-launched Playwright flow is for local MVP development only. In production, replace it with a Chrome Extension or local agent.
