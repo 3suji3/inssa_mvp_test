@@ -129,6 +129,7 @@ python manage.py runserver 127.0.0.1:8010
 - `POST /api/ai/chat/`
 - `POST /api/sync/latest/start/`
 - `POST /api/sync/latest/confirm/`
+- `POST /api/sync/upload-json/`
 - `GET /api/sync/status/`
 
 OpenAI is optional. If `OPENAI_API_KEY` is not set, the chat endpoint returns a local answer based on stored schedules/notices/documents.
@@ -149,6 +150,29 @@ Security constraints:
 - Cookies/session/storage state are not saved to files.
 - Automatic login, CAPTCHA bypass, and auth bypass are not implemented.
 - This server-launched Playwright flow is for local MVP development only. In production, replace it with a Chrome Extension or local agent.
+
+### 배포 서버에 데이터 넣는 방법
+
+배포 환경에서는 서버에서 SSAFY Playwright 크롤링을 직접 실행하지 않습니다. 로컬에서 생성한 `normalized_data.json`을 웹으로 업로드해 DB에 반영합니다.
+
+1. 로컬에서 최신 데이터 생성
+
+```bash
+python ssafy_manual_login_check.py
+python normalize_requested_data.py
+```
+
+2. 생성된 파일 확인
+
+```bash
+outputs/normalized_data.json
+```
+
+3. 배포된 웹사이트 접속
+
+4. Home 화면의 `SSAFY 데이터 업로드`에서 `normalized_data.json` 업로드
+
+5. 업로드 완료 후 캘린더/공지/AI 화면 확인
 
 ## Deployment Guide
 

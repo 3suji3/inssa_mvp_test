@@ -36,3 +36,11 @@ export function getNotices({ page = 1, pageSize = 10, search = '' } = {}) {
     },
   })
 }
+
+export function uploadNormalizedData(file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return api.post('/sync/upload-json/', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+}

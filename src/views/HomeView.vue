@@ -16,7 +16,7 @@
         <div>
           <h2>SSAFY 데이터 동기화</h2>
           <p class="muted">
-            처음 사용할 때는 전체 데이터를 가져오고, 이후에는 새 공지와 새 평가/점수만 빠르게 확인합니다.
+            로컬 개발 환경에서는 직접 로그인 후 수집할 수 있고, 배포 환경에서는 JSON 업로드로 데이터를 반영합니다.
           </p>
         </div>
         <span class="badge">{{ syncState }}</span>
@@ -35,13 +35,30 @@
         </div>
       </div>
 
-      <p v-if="isProduction" class="muted">이 기능은 로컬 개발 환경에서만 사용할 수 있습니다.</p>
+      <p v-if="isProduction" class="muted">Playwright 수집은 로컬 개발 환경에서만 사용할 수 있습니다. 배포 서버에서는 아래 JSON 업로드를 사용하세요.</p>
       <div v-if="sessionId" class="toolbar" style="margin-top:12px">
         <button @click="confirmSync" :disabled="syncLoading">로그인 완료 후 수집 시작</button>
         <span class="muted">선택한 모드: {{ selectedModeLabel }}</span>
       </div>
       <p v-if="syncMessage" class="muted">{{ syncMessage }}</p>
       <p v-if="syncStatus?.last_synced_at" class="muted">마지막 반영: {{ syncStatus.last_synced_at }}</p>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <div class="page-head" style="margin-bottom:8px">
+        <div>
+          <h2>SSAFY 데이터 업로드</h2>
+          <p class="muted">
+            배포 환경에서는 SSAFY 크롤링을 직접 실행할 수 없습니다. 로컬에서 생성한 normalized_data.json을 업로드하면 서비스 데이터로 반영됩니다.
+          </p>
+        </div>
+        <span class="badge">{{ uploadState }}</span>
+      </div>
+      <div class="toolbar">
+        <input type="file" accept=".json,application/json" @change="onFileChange" />
+        <button @click="uploadJson" :disabled="uploadLoading || !uploadFile">JSON 업로드 및 반영</button>
+      </div>
+      <p v-if="uploadMessage" class="muted">{{ uploadMessage }}</p>
     </div>
 
     <div class="grid two">
@@ -56,7 +73,7 @@
         <h2>다가오는 중요 일정</h2>
         <div class="list">
           <ScheduleItem v-for="schedule in important" :key="schedule.id" :schedule="schedule" />
-          <p v-if="!important.length && !loading" class="muted">다가오는 중요 일정이 없습니다.</p>
+          <p v-if="!important.length && !loading" class="muted">다가오는 주요 일정이 없습니다.</p>
         </div>
       </div>
     </div>
@@ -67,7 +84,7 @@
         <p class="muted">공지 이미지를 텍스트로 확인한 뒤 일정 초안을 만듭니다.</p>
       </RouterLink>
       <RouterLink class="card" to="/notices">
-        <h3>공지 관리</h3>
+        <h3>공지 목록</h3>
         <p class="muted">저장된 공지를 확인하고 AI 답변 근거로 활용합니다.</p>
       </RouterLink>
       <RouterLink class="card" to="/schedules/new">
@@ -80,7 +97,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { api } from '../api'
+import { api, uploadNormalizedData } from '../api'
 import ScheduleItem from '../components/ScheduleItem.vue'
 
 const today = ref([])
@@ -93,6 +110,10 @@ const syncLoading = ref(false)
 const syncState = ref('대기 중')
 const syncMessage = ref('')
 const syncStatus = ref(null)
+const uploadFile = ref(null)
+const uploadLoading = ref(false)
+const uploadState = ref('대기 중')
+const uploadMessage = ref('')
 const isProduction = import.meta.env.PROD
 
 const todayKey = new Date().toISOString().slice(0, 10)
@@ -122,9 +143,32 @@ async function load() {
   }
 }
 
+function onFileChange(event) {
+  uploadFile.value = event.target.files?.[0] || null
+  uploadMessage.value = uploadFile.value ? uploadFile.value.name : ''
+}
+
+async function uploadJson() {
+  if (!uploadFile.value) return
+  uploadLoading.value = true
+  uploadState.value = '업로드 중'
+  uploadMessage.value = 'JSON을 업로드하고 DB에 반영하는 중입니다.'
+  try {
+    const res = await uploadNormalizedData(uploadFile.value)
+    uploadState.value = '반영 완료'
+    uploadMessage.value = res.data.message
+    await load()
+  } catch (err) {
+    uploadState.value = '실패'
+    uploadMessage.value = err.response?.data?.message || 'JSON 업로드에 실패했습니다.'
+  } finally {
+    uploadLoading.value = false
+  }
+}
+
 async function startSync(mode) {
   if (isProduction) {
-    syncMessage.value = '이 기능은 로컬 개발 환경에서만 사용할 수 있습니다.'
+    syncMessage.value = '이 기능은 로컬 개발 환경에서만 사용할 수 있습니다. 배포 서버에서는 JSON 업로드를 사용하세요.'
     return
   }
   if (mode === 'incremental' && syncStatus.value && !syncStatus.value.has_sync_state) {

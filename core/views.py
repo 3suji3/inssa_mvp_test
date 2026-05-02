@@ -1,6 +1,8 @@
 import asyncio
 import hashlib
 import json
+import os
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -149,6 +151,15 @@ def public_sync_counts(import_stats, totals):
         'updated_ai_documents': import_stats.get('updated_ai_documents', 0),
         'totals': totals,
     }
+
+
+def validate_normalized_payload(payload):
+    required_keys = {'notices', 'rules', 'evaluations', 'calendar_candidates', 'ai_documents'}
+    if not isinstance(payload, dict):
+        return False
+    if not required_keys.issubset(payload.keys()):
+        return False
+    return all(isinstance(payload.get(key), list) for key in required_keys)
 
 
 def build_sync_status_payload():
@@ -391,3 +402,47 @@ def sync_latest_confirm(request):
 @api_view(['GET'])
 def sync_status(request):
     return Response(run_sync_in_thread(build_sync_status_payload))
+
+
+@api_view(['POST'])
+def sync_upload_json(request):
+    # TODO: Add administrator authentication before enabling this in a real service.
+    uploaded = request.FILES.get('file')
+    if not uploaded:
+        return Response({'success': False, 'message': '업로드할 normalized_data.json 파일이 필요합니다.'}, status=400)
+    if not uploaded.name.lower().endswith('.json'):
+        return Response({'success': False, 'message': 'JSON 파일만 업로드할 수 있습니다.'}, status=400)
+    if uploaded.size > 10 * 1024 * 1024:
+        return Response({'success': False, 'message': '파일 크기는 10MB 이하여야 합니다.'}, status=400)
+
+    temp_path = None
+    try:
+        raw = uploaded.read()
+        try:
+            payload = json.loads(raw.decode('utf-8-sig'))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return Response({'success': False, 'message': 'JSON을 읽을 수 없습니다. 파일 내용을 확인해 주세요.'}, status=400)
+        if not validate_normalized_payload(payload):
+            return Response({'success': False, 'message': 'normalized_data.json 형식이 올바르지 않습니다.'}, status=400)
+
+        with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False, encoding='utf-8') as temp_file:
+            temp_path = temp_file.name
+            json.dump(payload, temp_file, ensure_ascii=False)
+
+        counts = run_sync_in_thread(import_and_record_sync_status, temp_path, mode='full', skip_existing_rules=False)
+        return Response(
+            {
+                'success': True,
+                'message': '업로드한 SSAFY 데이터가 DB에 반영되었습니다.',
+                'counts': counts.get('totals', counts),
+                'import_counts': counts,
+            }
+        )
+    except Exception as exc:
+        return Response({'success': False, 'message': '업로드한 JSON 반영 중 오류가 발생했습니다.', 'error': str(exc)}, status=500)
+    finally:
+        if temp_path:
+            try:
+                os.remove(temp_path)
+            except OSError:
+                pass
