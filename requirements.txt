@@ -8,10 +8,10 @@ colorama==0.4.6
 debugpy==1.8.20
 decorator==5.2.1
 distro==1.9.0
+dj-database-url==3.0.1
 Django==6.0.4
 django-cors-headers==4.9.0
 djangorestframework==3.17.1
-dj-database-url==3.0.1
 executing==2.2.1
 greenlet==3.5.0
 gunicorn==23.0.0
@@ -26,13 +26,14 @@ packaging==26.0
 parso==0.8.6
 platformdirs==4.9.4
 playwright==1.59.0
-psycopg2-binary==2.9.11
 psutil==7.2.2
+psycopg2-binary==2.9.11
 pure_eval==0.2.3
 pydantic==2.13.3
 pydantic_core==2.46.3
 pyee==13.0.1
 Pygments==2.19.2
+python-decouple==3.8
 python-dotenv==1.2.2
 pyzmq==27.1.0
 requests==2.32.5
