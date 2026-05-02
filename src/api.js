@@ -1,7 +1,10 @@
 import axios from 'axios'
 
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8010'
+
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8010/api',
+  baseURL: `${API_BASE_URL.replace(/\/$/, '')}/api`,
 })
 
 export const categories = [
@@ -22,4 +25,14 @@ export function ddayLabel(schedule) {
   if (schedule.d_day === 0) return 'D-Day'
   if (schedule.d_day > 0) return `D-${schedule.d_day}`
   return `D+${Math.abs(schedule.d_day)}`
+}
+
+export function getNotices({ page = 1, pageSize = 10, search = '' } = {}) {
+  return api.get('/notices/', {
+    params: {
+      page,
+      page_size: pageSize,
+      search: search || undefined,
+    },
+  })
 }

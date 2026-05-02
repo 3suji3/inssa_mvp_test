@@ -145,12 +145,19 @@ def ai_document(source_type: str, title: str, content: str, url: str = "", image
 def normalize_notice(entry: dict[str, Any]) -> dict[str, Any]:
     content = clean_text(entry.get("content", ""))
     title = derive_title(entry.get("title", ""), content)
+    ocr_texts = [
+        clean_text(item.get("text", ""), 1200)
+        for item in entry.get("ocr_hook", [])
+        if item.get("text")
+    ]
     return {
         "title": title,
         "date": clean_text(entry.get("date", ""), 100),
         "content": content,
         "url": sanitize_url(entry.get("detail_url", "")),
         "images": sanitize_images(entry.get("images", [])),
+        "external_id": clean_text(entry.get("brd_itm_seq", ""), 100),
+        "ocr_text": clean_text(" ".join(ocr_texts), 2000),
     }
 
 
@@ -193,7 +200,7 @@ def normalize_evaluation(entry: dict[str, Any]) -> dict[str, Any]:
 
 def remove_score_fragments(text: str) -> str:
     text = re.sub(r"\b(PASS|FAIL)\b", "[result masked]", text, flags=re.IGNORECASE)
-    text = re.sub(r"\b\d{1,3}\s*(점|P)\b", "[score masked]", text)
+    text = re.sub(r"\b\d{1,3}\s*(?:점|P|pt|points?)\b", "[score masked]", text, flags=re.IGNORECASE)
     return clean_text(text, 1200)
 
 
@@ -240,13 +247,14 @@ def main() -> int:
 
     calendar_candidates: list[dict[str, Any]] = []
     for notice in notices:
-        if notice.get("date") or re.search(r"\d{4}[.-]\d{1,2}[.-]\d{1,2}", notice.get("content", "")):
+        notice_text = f"{notice.get('content', '')} {notice.get('ocr_text', '')}"
+        if notice.get("date") or re.search(r"\d{4}[.-]\d{1,2}[.-]\d{1,2}", notice_text):
             calendar_candidates.append(
                 calendar_candidate(
                     title=notice["title"],
                     category="notice",
-                    date_text=notice.get("date") or notice.get("content", ""),
-                    description=notice.get("content", ""),
+                    date_text=notice.get("date") or notice_text,
+                    description=notice_text,
                     source_type="notice",
                     source_title=notice["title"],
                     source_url=notice.get("url", ""),
@@ -283,9 +291,9 @@ def main() -> int:
 
     ai_documents = []
     ai_documents.extend(
-        ai_document("notice", notice["title"], notice["content"], notice.get("url", ""), notice.get("images", []))
+        ai_document("notice", notice["title"], f"{notice['content']} {notice.get('ocr_text', '')}", notice.get("url", ""), notice.get("images", []))
         for notice in notices
-        if notice.get("content") or notice.get("images")
+        if notice.get("content") or notice.get("ocr_text") or notice.get("images")
     )
     ai_documents.extend(
         ai_document("academic_rule", rule["title"], rule["content"], images=rule.get("images", []))

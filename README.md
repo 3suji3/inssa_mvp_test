@@ -101,7 +101,7 @@ npm.cmd run dev -- --port 5176 --host 127.0.0.1
 
 Open `http://127.0.0.1:5176`.
 
-The frontend defaults to `http://127.0.0.1:8010/api`. Override with `VITE_API_BASE_URL` if needed.
+The frontend defaults to `http://127.0.0.1:8010` and appends `/api` for API requests. Override with `VITE_API_BASE_URL` if needed.
 
 ### CORS For Local Development
 
@@ -149,3 +149,58 @@ Security constraints:
 - Cookies/session/storage state are not saved to files.
 - Automatic login, CAPTCHA bypass, and auth bypass are not implemented.
 - This server-launched Playwright flow is for local MVP development only. In production, replace it with a Chrome Extension or local agent.
+
+## Deployment Guide
+
+Deploy in this order:
+
+1. Backend Render
+2. Render PostgreSQL 연결
+3. Backend URL 확인
+4. Frontend Vercel
+5. VITE_API_BASE_URL에 Render 주소 넣기
+
+### Backend 배포(Render)
+
+Build Command:
+
+```bash
+bash render-build.sh
+```
+
+Start Command:
+
+```bash
+gunicorn backend.wsgi:application
+```
+
+Environment Variables:
+
+```env
+DEBUG=False
+ALLOWED_HOSTS=your-render-domain.onrender.com
+CORS_ALLOW_ALL_ORIGINS=True
+DATABASE_URL=Render PostgreSQL URL
+```
+
+배포 환경에서는 Playwright 기반 SSAFY 크롤링 기능을 사용하지 않습니다. Render 빌드 중 `outputs/normalized_data.json`이 있으면 import하고, 없으면 import를 건너뜁니다.
+
+### Frontend 배포(Vercel)
+
+Build Command:
+
+```bash
+npm run build
+```
+
+Output Directory:
+
+```txt
+dist
+```
+
+Environment Variables:
+
+```env
+VITE_API_BASE_URL=https://your-render-domain.onrender.com
+```

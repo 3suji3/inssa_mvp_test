@@ -6,8 +6,19 @@ from .models import AIDocument, AIChatLog, Evaluation, Notice, OCRResult, Rule, 
 class NoticeSerializer(serializers.ModelSerializer):
     class Meta:
         model = Notice
-        fields = ['id', 'title', 'content', 'image_url', 'original_url', 'created_at']
-        read_only_fields = ['id', 'created_at']
+        fields = [
+            'id',
+            'title',
+            'content',
+            'image_url',
+            'original_url',
+            'external_id',
+            'detail_url',
+            'published_at',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at']
 
 
 class RuleSerializer(serializers.ModelSerializer):
@@ -20,8 +31,8 @@ class RuleSerializer(serializers.ModelSerializer):
 class EvaluationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Evaluation
-        fields = ['id', 'title', 'category', 'state', 'period', 'content', 'score_masked', 'created_at']
-        read_only_fields = ['id', 'created_at']
+        fields = ['id', 'title', 'category', 'state', 'period', 'content', 'raw_hash', 'score_masked', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at']
 
 
 class ScheduleSerializer(serializers.ModelSerializer):
@@ -81,8 +92,8 @@ class OCRResultSerializer(serializers.ModelSerializer):
 class AIDocumentSerializer(serializers.ModelSerializer):
     class Meta:
         model = AIDocument
-        fields = ['id', 'source_type', 'title', 'content', 'url', 'images_json', 'created_at']
-        read_only_fields = ['id', 'created_at']
+        fields = ['id', 'source_type', 'title', 'content', 'content_hash', 'url', 'images_json', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at']
 
 
 class AIChatLogSerializer(serializers.ModelSerializer):

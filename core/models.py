@@ -6,7 +6,16 @@ class Notice(models.Model):
     content = models.TextField(blank=True)
     image_url = models.URLField(blank=True)
     original_url = models.URLField(blank=True)
+    external_id = models.CharField(max_length=100, blank=True, null=True, db_index=True)
+    detail_url = models.URLField(blank=True, db_index=True)
+    published_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['title', 'published_at']),
+        ]
 
     def __str__(self) -> str:
         return self.title
@@ -28,8 +37,10 @@ class Evaluation(models.Model):
     state = models.CharField(max_length=100, blank=True)
     period = models.CharField(max_length=255, blank=True)
     content = models.TextField(blank=True)
+    raw_hash = models.CharField(max_length=64, blank=True, db_index=True)
     score_masked = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self) -> str:
         return self.title
@@ -86,9 +97,11 @@ class AIDocument(models.Model):
     source_type = models.CharField(max_length=100)
     title = models.CharField(max_length=255)
     content = models.TextField(blank=True)
+    content_hash = models.CharField(max_length=64, blank=True, db_index=True)
     url = models.URLField(blank=True)
     images_json = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self) -> str:
         return f'{self.source_type}: {self.title}'
