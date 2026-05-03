@@ -9,41 +9,43 @@
   <body>
     <main class="popup">
       <header>
-        <h1>inSSa SSAFY 동기화</h1>
-        <p>사용자가 보고 있는 SSAFY 페이지 DOM만 읽습니다.</p>
+        <h1>inSSa SSAFY Sync</h1>
+        <p>Reads only the SSAFY page DOM you can already see.</p>
       </header>
 
       <section class="panel">
         <dl class="status-grid">
           <div>
-            <dt>현재 페이지</dt>
-            <dd id="pageType">확인 중</dd>
+            <dt>Current page</dt>
+            <dd id="pageType">Checking</dd>
           </div>
           <div>
-            <dt>수집 항목</dt>
-            <dd id="entryCount">0개</dd>
+            <dt>Entries</dt>
+            <dd id="entryCount">0</dd>
           </div>
           <div>
-            <dt>마지막 동기화</dt>
-            <dd id="lastSync">없음</dd>
+            <dt>Last sync</dt>
+            <dd id="lastSync">Never</dd>
           </div>
           <div>
-            <dt>서버 상태</dt>
-            <dd id="serverStatus">대기 중</dd>
+            <dt>Server</dt>
+            <dd id="serverStatus">Waiting</dd>
           </div>
         </dl>
       </section>
 
       <section class="panel">
-        <button id="manualSync" class="primary">수동 동기화</button>
-        <button id="toggleSettings">서버 URL 설정</button>
+        <button id="manualSync" class="primary" type="button">Manual sync</button>
+        <button id="toggleSettings" type="button">Server URL</button>
         <label id="serverField" class="field hidden">
-          서버 URL
-          <input id="serverUrl" type="url" />
+          Server URL
+          <input id="serverUrl" type="url" autocomplete="off" />
         </label>
       </section>
 
-      <p id="message" class="message">SSAFY 페이지에 접속하면 1시간 중복 방지 규칙에 따라 자동 동기화됩니다.</p>
+      <p id="message" class="message">
+        Open a supported SSAFY page. Auto sync runs at most once per page every hour.
+      </p>
     </main>
     <script src="popup.js"></script>
   </body>

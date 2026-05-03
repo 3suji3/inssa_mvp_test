@@ -228,7 +228,7 @@ outputs/normalized_data.json
 배포 백엔드가 정해지면 `extension/manifest.json`의 `host_permissions`에 다음 형식의 URL을 추가하세요.
 
 ```json
-"https://your-backend.onrender.com/*"
+"https://inssa-backend.onrender.com/*"
 ```
 
 ## Deployment Guide
@@ -259,7 +259,7 @@ Environment Variables:
 
 ```env
 DEBUG=False
-ALLOWED_HOSTS=your-render-domain.onrender.com
+ALLOWED_HOSTS=inssa-backend.onrender.com
 CORS_ALLOW_ALL_ORIGINS=True
 DATABASE_URL=Render PostgreSQL URL
 ```
@@ -283,7 +283,7 @@ dist
 Environment Variables:
 
 ```env
-VITE_API_BASE_URL=https://your-render-domain.onrender.com
+VITE_API_BASE_URL=https://inssa-backend.onrender.com
 ```
 
 ## Chrome Web Store Extension Plan
@@ -315,6 +315,6 @@ VITE_API_BASE_URL=https://your-render-domain.onrender.com
 
 Web Store 제출 전 확인:
 
-- `extension/manifest.json`의 `https://your-backend.onrender.com/*`를 실제 Render backend URL로 교체
+- `extension/manifest.json`의 `https://inssa-backend.onrender.com/*`가 production backend URL과 일치하는지 확인
 - `extension/README.md`의 권한 사용 이유, 한글/영문 설명, 스크린샷 설명 확인
 - 권한은 `activeTab`, `scripting`, `storage`로 최소화 유지

@@ -1,13 +1,12 @@
 {
   "manifest_version": 3,
   "name": "inSSa SSAFY Sync",
-  "version": "0.2.0",
-  "description": "사용자가 보고 있는 SSAFY 페이지 DOM을 읽어 inSSa에 안전하게 동기화합니다.",
+  "version": "0.3.0",
+  "description": "Sync visible SSAFY page data to inSSa without storing credentials, cookies, or session tokens.",
   "permissions": ["activeTab", "scripting", "storage"],
   "host_permissions": [
     "https://edu.ssafy.com/*",
-    "http://127.0.0.1:8010/*",
-    "https://your-backend.onrender.com/*"
+    "https://inssa-backend.onrender.com/*"
   ],
   "content_scripts": [
     {
@@ -18,7 +17,7 @@
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "inSSa SSAFY 데이터 동기화"
+    "default_title": "inSSa SSAFY Sync"
   },
   "background": {
     "service_worker": "background.js"
