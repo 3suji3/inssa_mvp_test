@@ -8,6 +8,7 @@ import ScheduleFormView from './views/ScheduleFormView.vue'
 import OCRUploadView from './views/OCRUploadView.vue'
 import ChatView from './views/ChatView.vue'
 import NoticeView from './views/NoticeView.vue'
+import MyStatusView from './views/MyStatusView.vue'
 import './styles.css'
 
 const routes = [
@@ -19,6 +20,7 @@ const routes = [
   { path: '/ocr', component: OCRUploadView },
   { path: '/chat', component: ChatView },
   { path: '/notices', component: NoticeView },
+  { path: '/my-status', component: MyStatusView },
 ]
 
 const router = createRouter({

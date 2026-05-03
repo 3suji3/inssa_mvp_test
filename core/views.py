@@ -488,7 +488,13 @@ def sync_status(request):
 
 @api_view(['POST'])
 def sync_upload_json(request):
-    # TODO: Add administrator authentication before enabling this in a real service.
+    """Admin common-data upload API.
+
+    Common SSAFY notices/schedules are collected by an administrator in a local
+    environment and uploaded as normalized_data.json. The server never stores
+    SSAFY ID/PASSWORD, SSAFY session cookies, or logs in to SSAFY on behalf of
+    users. TODO: require administrator authentication/authorization.
+    """
     uploaded = request.FILES.get('file')
     if not uploaded:
         return Response({'success': False, 'message': '업로드할 normalized_data.json 파일이 필요합니다.'}, status=400)
@@ -532,7 +538,15 @@ def sync_upload_json(request):
 
 @api_view(['POST'])
 def sync_upload_extension_data(request):
-    # TODO: Add administrator authentication before enabling this in a real service.
+    """Optional advanced-user personal sync API.
+
+    Chrome Extension data comes from the DOM that the user can already see
+    after logging in to SSAFY directly in their own browser. The extension and
+    server must not store SSAFY ID/PASSWORD, cookies, or session tokens.
+    TODO: associate imported personal data with the authenticated user via FK.
+    Until authentication is added, this MVP temporarily imports through the
+    shared upsert path.
+    """
     payload = request.data
     if not isinstance(payload, dict) or payload.get('source') != 'chrome_extension':
         return Response({'success': False, 'message': 'Chrome Extension 데이터 형식이 올바르지 않습니다.'}, status=400)

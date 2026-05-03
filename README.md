@@ -73,6 +73,42 @@ Failure means login redirect, access denied, empty page, lost session, or extrac
 
 The repo now includes a Vue + Django MVP for inSSa.
 
+### 운영 구조
+
+inSSa는 세 가지 사용자 흐름을 가진다.
+
+1. 일반 사용자
+
+- 회원가입/로그인 후 공지/일정/캘린더를 바로 사용한다.
+- Extension 설치 없이 서비스 사용이 가능하다.
+- 공통 공지/일정 데이터는 관리자가 업로드한 데이터를 기반으로 제공된다.
+- 개인 평가 상태는 직접 입력 방식으로 시작한다.
+
+2. 관리자
+
+- 로컬 환경에서 SSAFY 데이터를 수집한다.
+- `outputs/normalized_data.json`을 서버에 업로드한다.
+- 업로드된 공통 데이터는 전체 사용자에게 제공된다.
+- 서버에서 SSAFY 로그인이나 크롤링을 수행하지 않는다.
+
+3. 고급 사용자
+
+- Chrome Extension을 선택적으로 설치한다.
+- 사용자가 직접 로그인한 SSAFY 페이지의 DOM에서 개인 데이터를 추출한다.
+- ID/PASSWORD, 쿠키, 세션은 저장하지 않는다.
+- Extension은 필수가 아니라 고급 사용자용 선택 기능이다.
+
+### 왜 서버 자동 크롤링을 하지 않는가
+
+- SSAFY는 로그인 기반 서비스이므로 서버 자동 크롤링을 하려면 사용자 ID/PASSWORD 또는 세션 쿠키 저장이 필요해진다.
+- 이는 보안상 위험하고 서비스 책임 범위가 커진다.
+- 개인 점수/평가/교육현황은 민감 데이터이므로 서버가 직접 접근하지 않는다.
+- 서버는 SSAFY ID/PASSWORD를 저장하지 않는다.
+- 서버는 SSAFY 세션 쿠키를 저장하지 않는다.
+- 서버는 사용자를 대신해 SSAFY에 로그인하지 않는다.
+- 공통 데이터는 관리자 수집 후 업로드한다.
+- 개인 데이터는 사용자 직접 입력 또는 선택형 Extension으로 처리한다.
+
 ### Backend
 
 ```powershell
