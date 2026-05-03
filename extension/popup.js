@@ -1,31 +1,37 @@
-const TARGET_URLS = {
-  notice: "https://edu.ssafy.com/edu/board/notice/list.do",
-  quest_evaluation: "https://edu.ssafy.com/edu/lectureroom/questevaluation/questEvaluationList.do",
-  grade_status: "https://edu.ssafy.com/edu/mycampus/gradestatus/gradeStatusList.do",
-};
+const DEFAULT_SERVER_URL = "https://your-backend.onrender.com";
 
-const pageStatus = document.getElementById("pageStatus");
+const pageType = document.getElementById("pageType");
+const entryCount = document.getElementById("entryCount");
+const lastSync = document.getElementById("lastSync");
+const serverStatus = document.getElementById("serverStatus");
 const message = document.getElementById("message");
-const summary = document.getElementById("summary");
 const serverUrlInput = document.getElementById("serverUrl");
+const serverField = document.getElementById("serverField");
 
-document.getElementById("collectCurrent").addEventListener("click", () => collectCurrentPage());
-document.getElementById("collectNotice").addEventListener("click", () => openTarget("notice"));
-document.getElementById("collectQuest").addEventListener("click", () => openTarget("quest_evaluation"));
-document.getElementById("collectGrade").addEventListener("click", () => openTarget("grade_status"));
-document.getElementById("sendServer").addEventListener("click", sendToServer);
-serverUrlInput.addEventListener("change", () => chrome.storage.local.set({ serverUrl: serverUrlInput.value }));
+document.getElementById("manualSync").addEventListener("click", manualSync);
+document.getElementById("toggleSettings").addEventListener("click", () => {
+  serverField.classList.toggle("hidden");
+});
+serverUrlInput.addEventListener("change", async () => {
+  await chrome.storage.local.set({ serverUrl: serverUrlInput.value || DEFAULT_SERVER_URL });
+  await checkServer();
+});
 
 init();
 
 async function init() {
-  const stored = await chrome.storage.local.get(["serverUrl", "pages"]);
-  serverUrlInput.value = stored.serverUrl || "http://127.0.0.1:8010";
-  const tab = await getActiveTab();
-  pageStatus.textContent = tab.url?.startsWith("https://edu.ssafy.com/")
-    ? "SSAFY 페이지가 열려 있습니다."
-    : "edu.ssafy.com 페이지에서 수집할 수 있습니다.";
-  renderSummary(stored.pages || []);
+  const stored = await chrome.storage.local.get([
+    "serverUrl",
+    "lastSyncAt",
+    "lastSyncError",
+    "currentPageTypeLabel",
+    "currentEntryCount",
+  ]);
+  serverUrlInput.value = stored.serverUrl || DEFAULT_SERVER_URL;
+  lastSync.textContent = formatDateTime(stored.lastSyncAt);
+  if (stored.lastSyncError) message.textContent = `최근 오류: ${stored.lastSyncError}`;
+  await refreshPageStatus(stored);
+  await checkServer();
 }
 
 async function getActiveTab() {
@@ -33,74 +39,73 @@ async function getActiveTab() {
   return tab;
 }
 
-async function openTarget(pageType) {
-  const tab = await getActiveTab();
-  await chrome.tabs.update(tab.id, { url: TARGET_URLS[pageType] });
-  message.textContent = "지정한 SSAFY 페이지를 열었습니다. 페이지가 로드되면 현재 페이지 수집을 눌러주세요.";
-}
-
-async function collectCurrentPage() {
+async function refreshPageStatus(fallback = {}) {
   const tab = await getActiveTab();
   if (!tab.url?.startsWith("https://edu.ssafy.com/")) {
-    message.textContent = "SSAFY 페이지에서만 수집할 수 있습니다.";
+    pageType.textContent = "SSAFY 아님";
+    entryCount.textContent = "0개";
+    message.textContent = "edu.ssafy.com 페이지에서 사용할 수 있습니다.";
     return;
   }
   try {
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js"] });
-    const [result] = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: () => window.inSSaExtractor.extractCurrentPage(),
-    });
-    const pageData = result.result;
-    const stored = await chrome.storage.local.get(["pages"]);
-    const pages = stored.pages || [];
-    pages.push(pageData);
-    await chrome.storage.local.set({ pages });
-    message.textContent = `${pageData.page_type} 페이지에서 ${pageData.data.entries.length}개 항목을 수집했습니다.`;
-    renderSummary(pages);
-  } catch (error) {
-    message.textContent = `수집 실패: ${error.message}`;
+    const response = await chrome.tabs.sendMessage(tab.id, { type: "GET_PAGE_STATUS" });
+    if (!response?.ok) throw new Error(response?.error || "상태 확인 실패");
+    const data = response.pageData;
+    pageType.textContent = labelPageType(data.page_type);
+    entryCount.textContent = `${data.data.entries.length}개`;
+  } catch {
+    pageType.textContent = fallback.currentPageTypeLabel || "확인 필요";
+    entryCount.textContent = `${fallback.currentEntryCount || 0}개`;
   }
 }
 
-async function sendToServer() {
-  const stored = await chrome.storage.local.get(["pages"]);
-  const pages = stored.pages || [];
-  if (!pages.length) {
-    message.textContent = "먼저 SSAFY 페이지를 수집해 주세요.";
+async function manualSync() {
+  const tab = await getActiveTab();
+  if (!tab.url?.startsWith("https://edu.ssafy.com/")) {
+    message.textContent = "SSAFY 페이지에서만 동기화할 수 있습니다.";
     return;
   }
-  const baseUrl = serverUrlInput.value.replace(/\/$/, "");
-  await chrome.storage.local.set({ serverUrl: serverUrlInput.value });
   try {
-    message.textContent = "서버로 전송 중...";
-    const response = await fetch(`${baseUrl}/api/sync/upload-extension-data/`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        source: "chrome_extension",
-        collected_at: new Date().toISOString(),
-        pages,
-      }),
-    });
-    const body = await response.json();
-    if (!response.ok || !body.success) throw new Error(body.message || "서버 반영 실패");
-    message.textContent = body.message;
-    await chrome.storage.local.set({ pages: [] });
-    renderSummary([]);
+    message.textContent = "수동 동기화 중...";
+    const response = await chrome.tabs.sendMessage(tab.id, { type: "MANUAL_SYNC" });
+    if (!response?.ok) throw new Error(response?.error || "동기화 실패");
+    pageType.textContent = labelPageType(response.pageData.page_type);
+    entryCount.textContent = `${response.pageData.data.entries.length}개`;
+    lastSync.textContent = formatDateTime(new Date().toISOString());
+    serverStatus.textContent = "연결됨";
+    message.textContent = "서버에 반영되었습니다.";
   } catch (error) {
-    message.textContent = `전송 실패: ${error.message}`;
+    serverStatus.textContent = "오류";
+    message.textContent = `동기화 실패: ${error.message}`;
   }
 }
 
-function renderSummary(pages) {
-  summary.textContent = JSON.stringify(
-    {
-      pages: pages.length,
-      entries: pages.reduce((sum, page) => sum + (page.data?.entries?.length || 0), 0),
-      page_types: pages.map((page) => page.page_type),
-    },
-    null,
-    2
-  );
+async function checkServer() {
+  const baseUrl = (serverUrlInput.value || DEFAULT_SERVER_URL).replace(/\/$/, "");
+  try {
+    const response = await fetch(`${baseUrl}/api/sync/status/`);
+    serverStatus.textContent = response.ok ? "연결됨" : `오류 ${response.status}`;
+  } catch {
+    serverStatus.textContent = "연결 실패";
+  }
+}
+
+function labelPageType(value) {
+  return {
+    notice: "공지",
+    academic_rule: "학사규정",
+    quest_evaluation: "Quest/평가",
+    grade_status: "교육현황",
+    unknown: "알 수 없음",
+  }[value] || value;
+}
+
+function formatDateTime(value) {
+  if (!value) return "없음";
+  return new Date(value).toLocaleString("ko-KR", {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }

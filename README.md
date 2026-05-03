@@ -285,3 +285,36 @@ Environment Variables:
 ```env
 VITE_API_BASE_URL=https://your-render-domain.onrender.com
 ```
+
+## Chrome Web Store Extension Plan
+
+`extension/` 폴더는 Manifest V3 기준으로 Chrome Web Store 업로드를 준비한 구조입니다.
+
+설치 흐름:
+
+1. 내부 테스트 단계에서는 Chrome `chrome://extensions`에서 Developer mode를 켜고 `Load unpacked`로 `extension/` 폴더를 로드합니다.
+2. 안정화 후 Chrome Web Store에 등록합니다.
+3. Web Store 등록 후 사용자는 `Chrome에 추가`만 누르면 됩니다.
+
+사용 흐름:
+
+1. 사용자가 `edu.ssafy.com`에 직접 로그인합니다.
+2. 공지/Quest/교육현황 페이지를 직접 엽니다.
+3. Extension content script가 현재 페이지 DOM을 읽습니다.
+4. 같은 페이지는 1시간 안에 자동 재전송하지 않습니다.
+5. 정제된 JSON만 `/api/sync/upload-extension-data/`로 전송합니다.
+
+보안 원칙:
+
+- SSAFY ID/PASSWORD 저장 안함
+- 쿠키/세션 저장 안함
+- 세션 토큰 저장 안함
+- 서버가 SSAFY에 대신 로그인하지 않음
+- 사용자가 현재 브라우저에서 볼 수 있는 DOM 데이터만 사용
+- Extension은 필수가 아니라 고급 사용자용 선택 기능
+
+Web Store 제출 전 확인:
+
+- `extension/manifest.json`의 `https://your-backend.onrender.com/*`를 실제 Render backend URL로 교체
+- `extension/README.md`의 권한 사용 이유, 한글/영문 설명, 스크린샷 설명 확인
+- 권한은 `activeTab`, `scripting`, `storage`로 최소화 유지
