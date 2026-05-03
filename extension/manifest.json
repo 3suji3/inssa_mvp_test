@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "inSSa SSAFY Sync",
+  "version": "0.1.0",
+  "description": "Read the visible SSAFY page DOM and send sanitized data to inSSa.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": [
+    "https://edu.ssafy.com/*",
+    "http://127.0.0.1:8010/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "inSSa SSAFY 데이터 동기화"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

@@ -130,6 +130,7 @@ python manage.py runserver 127.0.0.1:8010
 - `POST /api/sync/latest/start/`
 - `POST /api/sync/latest/confirm/`
 - `POST /api/sync/upload-json/`
+- `POST /api/sync/upload-extension-data/`
 - `GET /api/sync/status/`
 
 OpenAI is optional. If `OPENAI_API_KEY` is not set, the chat endpoint returns a local answer based on stored schedules/notices/documents.
@@ -173,6 +174,26 @@ outputs/normalized_data.json
 4. Home 화면의 `SSAFY 데이터 업로드`에서 `normalized_data.json` 업로드
 
 5. 업로드 완료 후 캘린더/공지/AI 화면 확인
+
+### Chrome Extension MVP
+
+`extension/` 폴더는 Manifest V3 기반 로컬 MVP 확장 프로그램입니다.
+
+1. Chrome에서 `chrome://extensions` 열기
+2. Developer mode 활성화
+3. `Load unpacked` 선택
+4. 프로젝트의 `extension/` 폴더 선택
+5. 사용자가 `https://edu.ssafy.com`에 직접 로그인
+6. 공지/Quest/교육현황 페이지를 직접 열고 확장 프로그램에서 `현재 페이지 수집`
+7. 서버 URL을 확인한 뒤 `서버로 전송`
+
+확장 프로그램은 SSAFY ID/PASSWORD, 쿠키, 세션 토큰을 읽거나 저장하지 않습니다. 사용자가 현재 브라우저에서 볼 수 있는 DOM 텍스트/이미지/링크만 정제해 `/api/sync/upload-extension-data/`로 전송합니다.
+
+배포 백엔드가 정해지면 `extension/manifest.json`의 `host_permissions`에 다음 형식의 URL을 추가하세요.
+
+```json
+"https://your-backend.onrender.com/*"
+```
 
 ## Deployment Guide
 

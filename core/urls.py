@@ -14,6 +14,7 @@ from .views import (
     sync_latest_confirm,
     sync_latest_start,
     sync_status,
+    sync_upload_extension_data,
     sync_upload_json,
 )
 
@@ -33,5 +34,6 @@ urlpatterns = [
     path('sync/latest/confirm/', sync_latest_confirm),
     path('sync/status/', sync_status),
     path('sync/upload-json/', sync_upload_json),
+    path('sync/upload-extension-data/', sync_upload_extension_data),
     path('', include(router.urls)),
 ]

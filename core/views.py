@@ -162,6 +162,88 @@ def validate_normalized_payload(payload):
     return all(isinstance(payload.get(key), list) for key in required_keys)
 
 
+def extension_payload_to_normalized(payload):
+    pages = payload.get('pages')
+    if pages is None:
+        pages = [payload]
+    if not isinstance(pages, list):
+        raise ValueError('pages must be a list')
+
+    normalized = {
+        'notices': [],
+        'rules': [],
+        'evaluations': [],
+        'calendar_candidates': [],
+        'ai_documents': [],
+    }
+    for page in pages:
+        if not isinstance(page, dict):
+            continue
+        page_type = page.get('page_type') or 'unknown'
+        url = page.get('url', '')
+        data = page.get('data') or {}
+        entries = data.get('entries') or []
+        raw_text = data.get('raw_text') or ''
+        if page_type == 'notice':
+            for entry in entries:
+                title = entry.get('title') or entry.get('raw_text', '')[:120] or 'SSAFY 공지'
+                content = entry.get('content') or entry.get('raw_text') or raw_text
+                normalized['notices'].append(
+                    {
+                        'title': title,
+                        'date': entry.get('published_at', ''),
+                        'content': content,
+                        'url': entry.get('detail_url') or url,
+                        'external_id': entry.get('external_id', ''),
+                        'images': [{'src': src, 'alt': ''} for src in entry.get('images', [])],
+                    }
+                )
+                normalized['ai_documents'].append(ai_doc_from_extension('notice', title, content, entry.get('detail_url') or url, entry.get('images', [])))
+        elif page_type == 'academic_rule':
+            for entry in entries:
+                title = entry.get('title') or '학사규정'
+                content = entry.get('content') or entry.get('raw_text') or raw_text
+                normalized['rules'].append(
+                    {
+                        'title': title,
+                        'content': content,
+                        'images': [{'src': src, 'alt': ''} for src in entry.get('images', [])],
+                        'links': [link.get('href') for link in entry.get('links', []) if link.get('href')],
+                    }
+                )
+                normalized['ai_documents'].append(ai_doc_from_extension('academic_rule', title, content, url, entry.get('images', [])))
+        elif page_type in {'quest_evaluation', 'grade_status'}:
+            source_type = 'evaluation' if page_type == 'quest_evaluation' else 'grade_status'
+            for entry in entries:
+                title = entry.get('title') or source_type
+                content = entry.get('raw_text') or entry.get('content') or raw_text
+                normalized['evaluations'].append(
+                    {
+                        'title': title,
+                        'category': entry.get('category') or source_type,
+                        'state': entry.get('status') or entry.get('result_status') or '',
+                        'period': entry.get('period') or entry.get('date') or '',
+                        'score': 'masked' if entry.get('masked_score') or entry.get('score_masked') else '',
+                        'content': content,
+                        'source_type': source_type,
+                    }
+                )
+                normalized['ai_documents'].append(ai_doc_from_extension(source_type, title, content, url, []))
+
+    return normalized
+
+
+def ai_doc_from_extension(source_type, title, content, url, images):
+    return {
+        'source_type': source_type,
+        'title': title,
+        'content': content,
+        'url': url,
+        'images': [{'src': src, 'alt': ''} for src in images],
+        'created_at': timezone.now().isoformat(),
+    }
+
+
 def build_sync_status_payload():
     status_obj, _ = SyncStatus.objects.get_or_create(key='ssafy')
     schedule_range = Schedule.objects.aggregate(min_schedule_date=Min('start_date'), max_schedule_date=Max('start_date'))
@@ -440,6 +522,41 @@ def sync_upload_json(request):
         )
     except Exception as exc:
         return Response({'success': False, 'message': '업로드한 JSON 반영 중 오류가 발생했습니다.', 'error': str(exc)}, status=500)
+    finally:
+        if temp_path:
+            try:
+                os.remove(temp_path)
+            except OSError:
+                pass
+
+
+@api_view(['POST'])
+def sync_upload_extension_data(request):
+    # TODO: Add administrator authentication before enabling this in a real service.
+    payload = request.data
+    if not isinstance(payload, dict) or payload.get('source') != 'chrome_extension':
+        return Response({'success': False, 'message': 'Chrome Extension 데이터 형식이 올바르지 않습니다.'}, status=400)
+
+    temp_path = None
+    try:
+        normalized = extension_payload_to_normalized(payload)
+        with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False, encoding='utf-8') as temp_file:
+            temp_path = temp_file.name
+            json.dump(normalized, temp_file, ensure_ascii=False)
+
+        counts = run_sync_in_thread(import_and_record_sync_status, temp_path, mode='incremental', skip_existing_rules=False)
+        return Response(
+            {
+                'success': True,
+                'message': '확장 프로그램 데이터가 반영되었습니다.',
+                'counts': counts.get('totals', counts),
+                'import_counts': counts,
+            }
+        )
+    except ValueError as exc:
+        return Response({'success': False, 'message': str(exc)}, status=400)
+    except Exception as exc:
+        return Response({'success': False, 'message': '확장 프로그램 데이터 반영 중 오류가 발생했습니다.', 'error': str(exc)}, status=500)
     finally:
         if temp_path:
             try:

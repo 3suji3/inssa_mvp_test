@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>inSSa SSAFY 데이터 동기화</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <h1>inSSa SSAFY 데이터 동기화</h1>
+      <p id="pageStatus" class="status">현재 페이지 확인 중...</p>
+
+      <label class="field">
+        서버 URL
+        <input id="serverUrl" type="url" value="http://127.0.0.1:8010" />
+      </label>
+
+      <div class="buttons">
+        <button id="collectCurrent">현재 페이지 수집</button>
+        <button id="collectNotice">공지사항 수집</button>
+        <button id="collectQuest">Quest/평가 수집</button>
+        <button id="collectGrade">교육현황 수집</button>
+        <button id="sendServer" class="primary">서버로 전송</button>
+      </div>
+
+      <section class="result">
+        <strong>수집 상태</strong>
+        <p id="message">아직 수집된 데이터가 없습니다.</p>
+        <pre id="summary"></pre>
+      </section>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>
